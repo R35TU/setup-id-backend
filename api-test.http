@@ -1,0 +1,98 @@
+### ============================================================
+### PENGUJIAN REST CLIENT - TUBES WEB BAB 9 NESTJS
+### Gunakan ekstensi "REST Client" di VS Code atau Thunder Client
+### Base URL: http://localhost:3000/setups
+### ============================================================
+
+### 1. GET ALL SETUPS (Ambil semua data setup)
+GET http://localhost:3000/setups
+Accept: application/json
+
+### ------------------------------------------------------------
+
+### 2. GET SETUP BY ID (Ambil detail setup ID 1)
+GET http://localhost:3000/setups/1
+Accept: application/json
+
+### ------------------------------------------------------------
+
+### 3. POST CREATE SETUP (Menambah setup baru - SUKSES)
+POST http://localhost:3000/setups
+Content-Type: application/json
+
+{
+  "title": "Minimalist Cyberpunk Station",
+  "owner": "Restu Aditya",
+  "category": "Programmer",
+  "estimatedBudget": 18500000,
+  "isCompleted": true,
+  "machine": "MacBook Air M2 16GB",
+  "monitor": "LG UltraGear 27 QHD 165Hz",
+  "keyboard": "Keychron Q1 Pro Custom",
+  "mouse": "Logitech MX Master 3S",
+  "desk": "Standing Desk Solid Wood 140x70",
+  "other": "Lightbar BenQ & Felt Deskmat",
+  "description": "Setup meja coding serba ringkas dengan kabel tersembunyi."
+}
+
+### ------------------------------------------------------------
+
+### 4. PATCH UPDATE SETUP (Mengubah data setup ID 2 - SUKSES)
+PATCH http://localhost:3000/setups/2
+Content-Type: application/json
+
+{
+  "estimatedBudget": 11500000,
+  "desk": "Solid Teak Wood 140x60 Custom Finish"
+}
+
+### ------------------------------------------------------------
+
+### 5. DELETE SETUP (Menghapus setup ID 6 - SUKSES)
+DELETE http://localhost:3000/setups/6
+Accept: application/json
+
+### ------------------------------------------------------------
+
+### 6. UJI SKENARIO ERROR 1: ConflictException (Status 409)
+### Mencoba menambahkan setup dengan judul dan pemilik yang sama persis
+POST http://localhost:3000/setups
+Content-Type: application/json
+
+{
+  "title": "Cozy Corner",
+  "owner": "Sarah Amalia",
+  "category": "Cozy",
+  "estimatedBudget": 9800000,
+  "machine": "MacBook Air M1",
+  "monitor": "Xiaomi 24",
+  "keyboard": "NuPhy Air75",
+  "mouse": "Logitech Pebble",
+  "desk": "Kayu Jati Solid"
+}
+
+### ------------------------------------------------------------
+
+### 7. UJI SKENARIO ERROR 2: NotFoundException (Status 404)
+### Mencoba mencari ID yang tidak terdaftar di memori
+GET http://localhost:3000/setups/9999
+Accept: application/json
+
+### ------------------------------------------------------------
+
+### 8. UJI VALIDASI DTO / ValidationPipe (Status 400 Bad Request)
+### Body tidak valid (judul kurang dari 3 karakter & budget bukan angka positif)
+POST http://localhost:3000/setups
+Content-Type: application/json
+
+{
+  "title": "Ab",
+  "owner": "",
+  "category": "KategoriNgawur",
+  "estimatedBudget": -50000,
+  "machine": "",
+  "monitor": "",
+  "keyboard": "",
+  "mouse": "",
+  "desk": ""
+}
