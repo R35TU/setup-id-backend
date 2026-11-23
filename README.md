@@ -1,7 +1,6 @@
 <div align="center">
 
-# TUGAS PRAKTIKUM PEMROGRAMAN WEB
-## BAB 9: NESTJS DASAR & ARSITEKTUR STRUKTUR MVC
+# TUGAS MATA KULIAH PEMROGRAMAN WEB
 ### Pembangunan Fondasi Backend REST API Setup.ID Menggunakan In-Memory CRUD, Validasi DTO, dan Exception Handling
 
 <br>
@@ -17,10 +16,6 @@
 **SE-08-01**
 
 <br>
-
-**Asisten Praktikum :**  
-Abu Abdirrahman Humaid Al-Atsary  
-Hamka Zainul Ardhi
 
 <br>
 
