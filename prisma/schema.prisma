@@ -1,0 +1,29 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+model Setup {
+  id              Int      @id @default(autoincrement())
+  title           String
+  owner           String
+  category        String
+  estimatedBudget Int      @map("estimated_budget")
+  isCompleted     Boolean  @default(true) @map("is_completed")
+  machine         String
+  monitor         String
+  keyboard        String
+  mouse           String
+  desk            String
+  other           String?
+  description     String?
+  createdAt       DateTime @default(now()) @db.Timestamptz(6) @map("created_at")
+
+  @@index([category])
+  @@map("setups")
+}

@@ -1,7 +1,8 @@
 <div align="center">
 
 # TUGAS MATA KULIAH PEMROGRAMAN WEB
-### Pembangunan Fondasi Backend REST API Setup.ID Menggunakan In-Memory CRUD, Validasi DTO, dan Exception Handling
+## BAB 9 & BAB 10: NESTJS MVC, POSTGRESQL & PRISMA ORM
+### Pengembangan Backend REST API Setup.ID dari In-Memory MVC hingga Persistensi PostgreSQL (Supabase) Menggunakan Prisma ORM
 
 <br>
 
@@ -33,6 +34,8 @@ Arif Amrulloh, S.Kom., M.Kom.
 </div>
 
 ---
+
+# BAB 9 - NestJS Dasar & Struktur MVC
 
 ## 1. Penjelasan Program
 
@@ -116,3 +119,80 @@ Backend aplikasi Setup.ID dirancang mengikuti kaidah arsitektur modular NestJS y
 
 5. **Integrasi Client-Server:**  
    Melalui pemanggilan `app.enableCors()` pada berkas `main.ts`, batasan keamanan peramban terhadap perbedaan port lokal (Frontend React pada port 5173 dan Backend NestJS pada port 3000) dapat teratasi, sehingga seluruh alur penambahan, perubahan, dan penghapusan data di antarmuka frontend dapat langsung berinteraksi dengan API secara seketika (*real-time*).
+
+---
+
+# BAB 10 - Implementasi REST API + PostgreSQL + ORM (Prisma)
+
+## 1. Penjelasan Program
+
+Pada tahap pengembangan Bab 10, fondasi backend REST API **Setup.ID** yang sebelumnya menggunakan penyimpanan sementara di memori (*in-memory array*) ditingkatkan agar terhubung secara permanen ke basis data relasional **PostgreSQL** yang di-hosting pada layanan **Supabase** melalui **Prisma ORM**.
+
+Perubahan dilakukan dengan merancang skema model `Setup` di berkas `prisma/schema.prisma`, menerapkan migrasi basis data menggunakan `npx prisma migrate dev`, serta menyediakan `PrismaService` sebagai *provider* global di NestJS. Layer `SetupsService` direfaktor sepenuhnya agar seluruh operasi CRUD (`create`, `findAll`, `findOne`, `update`, `remove`) berkomunikasi langsung ke PostgreSQL melalui Prisma Client **tanpa mengubah satu baris pun kode pada `SetupsController`**. Dengan arsitektur ini, seluruh perubahan data tetap tersimpan secara persisten meskipun server backend dimatikan dan dijalankan ulang (*restart*).
+
+---
+
+## 2. Penjelasan Tahapan dan Bukti Pengujian
+
+### 1. Basis Data PostgreSQL di Supabase dan Tabel `setups`
+
+![Tabel Setups di Supabase](docs/screenshots/bab10-01-supabase-table.png)
+
+Basis data PostgreSQL disiapkan melalui proyek Supabase `setup-id` (region `ap-southeast-1`) dan dikonfigurasi menggunakan variabel lingkungan `DATABASE_URL` (Transaction Pooler port `6543`) serta `DIRECT_URL` (Session Pooler port `5432`) di berkas `.env`. Setelah migrasi dijalankan, tabel `setups` berhasil terbentuk di skema `public` lengkap dengan 14 kolom (`id`, `title`, `owner`, `category`, `estimated_budget`, `is_completed`, `machine`, `monitor`, `keyboard`, `mouse`, `desk`, `other`, `description`, dan `created_at`), serta indeks pada kolom `category` dan data setup yang tersimpan permanen.
+
+### 2. Migrasi Awal Prisma (`npx prisma migrate dev`)
+
+![Status Migrasi Prisma](docs/screenshots/bab10-02-prisma-migrate.png)
+
+Skema model `Setup` pada `prisma/schema.prisma` dikompilasi menjadi berkas migrasi SQL `prisma/migrations/20261208102939_init/migration.sql` dan diterapkan langsung ke PostgreSQL melalui perintah `npx prisma migrate dev`. Verifikasi status migrasi memastikan riwayat migrasi tercatat pada tabel `_prisma_migrations` dan struktur basis data berada dalam kondisi sinkron (*Database schema is up to date!*).
+
+### 3. Uji Operasi Create via Prisma Client (`POST /setups`)
+
+![POST Create Setup Prisma](docs/screenshots/bab10-03-crud-post.png)
+
+Pengiriman permintaan `POST /setups` dengan payload JSON valid diteruskan ke `SetupsService.create()`. Service melakukan pemeriksaan duplikasi judul dan pemilik secara *case-insensitive* menggunakan `prisma.setup.findFirst()`, lalu menyisipkan baris baru ke PostgreSQL melalui `prisma.setup.create()` dan mengembalikan status `201 Created` beserta ID otomatis yang dihasilkan basis data.
+
+### 4. Uji Operasi Update via Prisma Client (`PATCH /setups/:id`)
+
+![PATCH Update Setup Prisma](docs/screenshots/bab10-04-crud-patch.png)
+
+Pengiriman permintaan `PATCH /setups/:id` memverifikasi keberadaan data melalui `prisma.setup.findUnique()` dan memperbarui atribut secara parsial di PostgreSQL melalui `prisma.setup.update()`. Server mengembalikan respons `200 OK` berisi objek data terbaru yang telah tersimpan di basis data.
+
+### 5. Verifikasi Persistensi Data Setelah Server Di-Restart (`GET /setups`)
+
+![GET Setups Setelah Restart Server](docs/screenshots/bab10-05-after-restart.png)
+
+Untuk membuktikan bahwa data tidak lagi bergantung pada memori RAM, server NestJS dihentikan sepenuhnya lalu dijalankan ulang (`npm run start:dev`). Setelah server aktif kembali, pemanggilan `GET /setups` menggunakan `prisma.setup.findMany()` membuktikan bahwa data hasil operasi `POST` dan `PATCH` sebelumnya tetap tersedia dan utuh di PostgreSQL.
+
+### 6. Uji Operasi Delete via Prisma Client (`DELETE /setups/:id`)
+
+![DELETE Setup Prisma](docs/screenshots/bab10-06-crud-delete.png)
+
+Pengiriman permintaan `DELETE /setups/:id` memverifikasi eksistensi data terlebih dahulu (melempar `NotFoundException` jika tidak ditemukan), kemudian menghapus baris secara permanen dari tabel `setups` menggunakan `prisma.setup.delete()` dan mengembalikan konfirmasi berstatus `200 OK`.
+
+### 7. Tampilan Aplikasi Fullstack - Desktop
+
+![Tampilan Desktop Setup.ID](docs/screenshots/bab10-07-desktop.png)
+
+Antarmuka frontend React pada tampilan layar desktop menampilkan tata letak *bento grid*, bilah navigasi, pencarian, dan filter kategori yang terhubung langsung ke REST API NestJS + PostgreSQL (ditandai dengan indikator koneksi aktif pada bagian atas halaman).
+
+### 8. Tampilan Aplikasi Fullstack - Mobile
+
+![Tampilan Mobile Setup.ID](docs/screenshots/bab10-08-mobile.png)
+
+Antarmuka frontend React pada tampilan layar perangkat seluler (*mobile viewport*) menyesuaikan tata letak menjadi satu kolom responsif tanpa *horizontal overflow*, sehingga seluruh fitur eksplorasi, detail gear, penambahan, pengubahan, dan penghapusan setup tetap dapat digunakan dengan nyaman.
+
+---
+
+## 3. Struktur Integrasi Prisma dan Arsitektur Persistensi
+
+Integrasi lapisan basis data pada backend NestJS disusun secara modular agar mudah dipelihara:
+
+1. **Skema dan Migrasi (`prisma/schema.prisma` & `prisma/migrations/`):**  
+   Memetakan model TypeScript `Setup` ke tabel PostgreSQL `setups` dengan konvensi penamaan *snake_case*, tipe data `TEXT`, `INTEGER`, `BOOLEAN`, dan `TIMESTAMPTZ(6)`, serta mengaktifkan *Row Level Security* (RLS) pada tabel `public.setups`.
+
+2. **Prisma Provider (`src/prisma/prisma.service.ts` & `src/prisma/prisma.module.ts`):**  
+   `PrismaService` mewarisi `PrismaClient` serta mengimplementasikan *lifecycle hook* `OnModuleInit` (`$connect`) dan `OnModuleDestroy` (`$disconnect`), lalu diekspor melalui `@Global() PrismaModule` yang didaftarkan pada `AppModule`.
+
+3. **Pemisahan Tanggung Jawab Controller dan Service:**  
+   `SetupsController` tetap bersih dan tidak mengalami perubahan kode karena seluruh kontrak method dan DTO dipertahankan, sementara `SetupsService` sepenuhnya beralih dari manipulasi array in-memory menjadi kueri asinkron Prisma Client ke PostgreSQL Supabase.
