@@ -1,8 +1,8 @@
 <div align="center">
 
 # TUGAS MATA KULIAH PEMROGRAMAN WEB
-## BAB 9 & BAB 10: NESTJS MVC, POSTGRESQL & PRISMA ORM
-### Pengembangan Backend REST API Setup.ID dari In-Memory MVC hingga Persistensi PostgreSQL (Supabase) Menggunakan Prisma ORM
+## BAB 9, 10 & 11: NESTJS MVC, PRISMA ORM & JWT AUTH
+### Pengembangan Backend REST API Setup.ID Menggunakan NestJS, PostgreSQL (Supabase), Prisma ORM, JWT Authentication, dan Keamanan Dasar
 
 <br>
 
@@ -196,3 +196,64 @@ Integrasi lapisan basis data pada backend NestJS disusun secara modular agar mud
 
 3. **Pemisahan Tanggung Jawab Controller dan Service:**  
    `SetupsController` tetap bersih dan tidak mengalami perubahan kode karena seluruh kontrak method dan DTO dipertahankan, sementara `SetupsService` sepenuhnya beralih dari manipulasi array in-memory menjadi kueri asinkron Prisma Client ke PostgreSQL Supabase.
+
+---
+
+# BAB 11 - JWT Auth dan Keamanan Dasar
+
+## 1. Penjelasan Implementasi JWT Auth dan Keamanan Dasar
+
+Pada tahap pengembangan Pekan 11, aplikasi Setup.ID dilengkapi sistem autentikasi berbasis JSON Web Token (JWT) dan pengamanan dasar pada server NestJS serta integrasi token di antarmuka React.
+
+1. **Autentikasi JWT dan Hashing Password (`src/auth/` dan `src/setups/setups.controller.ts`):**
+   Proses registrasi dan login ditangani oleh `AuthService` pada `src/auth/auth.service.ts`. Saat pengguna mendaftar melalui endpoint `POST /auth/register`, password diacak menggunakan `bcrypt.hash()` dengan salt rounds 10 sebelum disimpan ke tabel `users` di PostgreSQL melalui Prisma, sehingga data password di basis data tidak pernah tersimpan sebagai teks biasa. Saat login melalui `POST /auth/login`, kecocokan password diperiksa memakai `bcrypt.compare()`, lalu sistem menerbitkan `accessToken` menggunakan `JwtService.signAsync()`. Token yang dikirim klien pada header `Authorization: Bearer <token>` divalidasi oleh `JwtStrategy` (`src/auth/jwt.strategy.ts`) dan `JwtAuthGuard` (`src/auth/jwt-auth.guard.ts`). Pada `SetupsController`, endpoint privat (`POST /setups`, `PATCH /setups/:id`, `DELETE /setups/:id`) serta `GET /auth/profile` diproteksi dengan `@UseGuards(JwtAuthGuard)`, sehingga permintaan tanpa token atau dengan token tidak valid otomatis ditolak dengan status `401 Unauthorized`. Di sisi frontend, komponen `AuthModal.jsx` mengelola registrasi dan login, lalu `App.jsx` menyimpan `accessToken` di `localStorage` dan menyisipkan header `Authorization: Bearer <token>` pada setiap permintaan ke endpoint privat.
+
+2. **Keamanan Dasar Tambahan (`src/main.ts`, `src/app.module.ts`, `src/auth/auth.controller.ts`):**
+   Pengamanan HTTP header diterapkan pada `src/main.ts` dengan memasang middleware `helmet()` untuk menambahkan header keamanan seperti `X-Content-Type-Options`, `X-Frame-Options`, dan `Content-Security-Policy`, disertai konfigurasi CORS yang membatasi asal permintaan ke domain frontend. Selain itu, pembatasan laju permintaan (*rate limiting*) diterapkan menggunakan `ThrottlerModule` pada `src/app.module.ts` serta `@UseGuards(ThrottlerGuard)` dan `@Throttle({ default: { limit: 5, ttl: 60000 } })` pada endpoint `POST /auth/login` di `src/auth/auth.controller.ts`, sehingga percobaan login melebihi 5 kali dalam satu menit akan ditolak dengan status `429 Too Many Requests`.
+
+3. **Mitigasi Ancaman SQL Injection dan XSS:**
+   Ancaman SQL Injection dimitigasi karena seluruh akses ke basis data PostgreSQL melalui `PrismaService` menggunakan *parameterized queries* yang memisahkan struktur perintah SQL dari nilai input pengguna, diperkuat validasi DTO (`RegisterDto`, `LoginDto`, `CreateSetupDto`) oleh `ValidationPipe`. Sementara itu, ancaman Cross-Site Scripting (XSS) dimitigasi oleh mekanisme *auto-escaping* pada rendering JSX React yang mencegah eksekusi skrip berbahaya dari input teks, serta perlindungan header `Content-Security-Policy` dari `helmet`.
+
+## 2. Bukti Pengujian
+
+### 1. Registrasi Akun Baru
+
+![Registrasi Akun Baru](docs/screenshots/bab11-00-daftar.png)
+
+Pengguna baru mendaftarkan akun melalui modal Daftar atau endpoint `POST /auth/register`, yang memvalidasi masukan lewat `RegisterDto` dan menyimpan password hasil hash `bcrypt` ke tabel `users`.
+
+### 2. Response Login Berisi `accessToken`
+
+![Response Login JWT](docs/screenshots/bab11-01-login-token.png)
+
+Pengujian endpoint `POST /auth/login` dengan kredensial valid menghasilkan status `200 OK` beserta payload `accessToken` dan informasi akun pengguna.
+
+### 3. Header `Authorization: Bearer` pada Endpoint Privat
+
+![Header Authorization Bearer di Browser](docs/screenshots/bab11-02-network-bearer.png)
+
+Pemeriksaan melalui tab Network pada peramban menunjukkan frontend mengirimkan header `Authorization: Bearer <token>` saat memanggil endpoint privat di backend.
+
+### 4. Penolakan Akses Tanpa Token (`401 Unauthorized`)
+
+![Response 401 Unauthorized](docs/screenshots/bab11-03-unauthorized-401.png)
+
+Permintaan ke endpoint privat yang dilindungi `JwtAuthGuard` tanpa melampirkan token JWT ditolak oleh server dengan kode status `401 Unauthorized`.
+
+### 5. Password Ter-hash `bcrypt` di Tabel `users`
+
+![Isi Tabel Users di Supabase](docs/screenshots/bab11-04-users-bcrypt.png)
+
+Pemeriksaan isi tabel `users` pada PostgreSQL Supabase membuktikan bahwa kolom `password` tersimpan dalam bentuk hash `bcrypt`, bukan plaintext.
+
+### 6. Security Header `helmet` Aktif
+
+![Security Header Helmet](docs/screenshots/bab11-05-helmet-headers.png)
+
+Response header dari server backend pada tab Network memperlihatkan header keamanan bawaan `helmet` sudah terpasang pada setiap respons API.
+
+### 7. Rate Limiting pada Endpoint Login (`429 Too Many Requests`)
+
+![Response 429 Rate Limit](docs/screenshots/bab11-06-ratelimit-429.png)
+
+Percobaan permintaan `POST /auth/login` yang melebihi batas 5 kali per menit dibatasi oleh `ThrottlerGuard` dan mengembalikan status `429 Too Many Requests`.
