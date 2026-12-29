@@ -4,8 +4,8 @@ import {
   Injectable,
   ServiceUnavailableException,
 } from '@nestjs/common';
-import { NormalizeResult, normalizeSetupDraft } from './ai.normalizer';
-import { ParseSetupDto } from './dto/parse-setup.dto';
+import { type NormalizeResult, normalizeSetupDraft } from './ai.normalizer.js';
+import { ParseSetupDto } from './dto/parse-setup.dto.js';
 
 interface GroqChatResponse {
   choices?: Array<{

@@ -1,3 +1,3 @@
-const handler = require('../dist/vercel').default;
+import handler from '../dist/vercel.js';
 
-module.exports = handler;
+export default handler;

@@ -9,10 +9,10 @@ import {
   Post,
   UseGuards,
 } from '@nestjs/common';
-import { JwtAuthGuard } from '../auth/jwt-auth.guard';
-import { CreateSetupDto } from './dto/create-setup.dto';
-import { UpdateSetupDto } from './dto/update-setup.dto';
-import { SetupsService } from './setups.service';
+import { JwtAuthGuard } from '../auth/jwt-auth.guard.js';
+import { CreateSetupDto } from './dto/create-setup.dto.js';
+import { UpdateSetupDto } from './dto/update-setup.dto.js';
+import { SetupsService } from './setups.service.js';
 
 @Controller('setups')
 export class SetupsController {

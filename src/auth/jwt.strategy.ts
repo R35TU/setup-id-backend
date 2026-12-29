@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { PassportStrategy } from '@nestjs/passport';
 import { ExtractJwt, Strategy } from 'passport-jwt';
-import { getJwtSecret } from './jwt.constants';
+import { getJwtSecret } from './jwt.constants.js';
 
 interface JwtPayload {
   sub: number;

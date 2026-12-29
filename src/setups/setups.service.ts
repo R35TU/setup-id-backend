@@ -1,8 +1,8 @@
 import { Injectable, NotFoundException, ConflictException } from '@nestjs/common';
-import { Setup } from '@prisma/client';
-import { PrismaService } from '../prisma/prisma.service';
-import { CreateSetupDto } from './dto/create-setup.dto';
-import { UpdateSetupDto } from './dto/update-setup.dto';
+import type { Setup } from '@prisma/client';
+import { PrismaService } from '../prisma/prisma.service.js';
+import { CreateSetupDto } from './dto/create-setup.dto.js';
+import { UpdateSetupDto } from './dto/update-setup.dto.js';
 
 @Injectable()
 export class SetupsService {

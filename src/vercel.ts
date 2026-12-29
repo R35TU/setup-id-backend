@@ -1,9 +1,9 @@
 import 'dotenv/config';
 import { NestFactory } from '@nestjs/core';
 import { ExpressAdapter } from '@nestjs/platform-express';
-import express, { Express, Request, Response } from 'express';
-import { AppModule } from './app.module';
-import { configureApp } from './app.setup';
+import express, { type Express, type Request, type Response } from 'express';
+import { AppModule } from './app.module.js';
+import { configureApp } from './app.setup.js';
 
 let cachedServer: Express | null = null;
 let initPromise: Promise<Express> | null = null;

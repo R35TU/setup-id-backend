@@ -1,8 +1,8 @@
 import { Body, Controller, HttpCode, HttpStatus, Post, UseGuards } from '@nestjs/common';
 import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
-import { JwtAuthGuard } from '../auth/jwt-auth.guard';
-import { AiService } from './ai.service';
-import { ParseSetupDto } from './dto/parse-setup.dto';
+import { JwtAuthGuard } from '../auth/jwt-auth.guard.js';
+import { AiService } from './ai.service.js';
+import { ParseSetupDto } from './dto/parse-setup.dto.js';
 
 @Controller('ai')
 export class AiController {
