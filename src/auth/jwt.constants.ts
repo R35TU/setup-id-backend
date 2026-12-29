@@ -1,2 +1,9 @@
-export const getJwtSecret = (): string =>
-  process.env.JWT_SECRET ?? 'setup-id-jwt-secret-key-2026';
+import 'dotenv/config';
+
+export const getJwtSecret = (): string => {
+  const secret = process.env.JWT_SECRET?.trim();
+  if (!secret) {
+    throw new Error('JWT_SECRET environment variable is required.');
+  }
+  return secret;
+};

@@ -1,12 +1,14 @@
 import {
-  IsString,
-  IsNotEmpty,
-  MinLength,
-  IsIn,
-  IsNumber,
-  IsPositive,
   IsBoolean,
-  IsOptional
+  IsIn,
+  IsNotEmpty,
+  IsNumber,
+  IsOptional,
+  IsPositive,
+  IsString,
+  Matches,
+  MaxLength,
+  MinLength,
 } from 'class-validator';
 
 export class CreateSetupDto {
@@ -21,7 +23,8 @@ export class CreateSetupDto {
 
   @IsString({ message: 'Kategori harus berupa string' })
   @IsIn(['Programmer', 'Gaming', 'Cozy', 'Minimalist', 'Student', 'Streaming'], {
-    message: 'Kategori harus salah satu dari: Programmer, Gaming, Cozy, Minimalist, Student, Streaming'
+    message:
+      'Kategori harus salah satu dari: Programmer, Gaming, Cozy, Minimalist, Student, Streaming',
   })
   category: string;
 
@@ -60,4 +63,16 @@ export class CreateSetupDto {
   @IsString({ message: 'Deskripsi setup harus berupa teks' })
   @IsOptional()
   description?: string;
+
+  @IsString({ message: 'Foto setup harus berupa teks URL atau base64 gambar' })
+  @IsOptional()
+  @MaxLength(1500000, { message: 'Ukuran foto terlalu besar' })
+  @Matches(
+    /^(|https?:\/\/.+|data:image\/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+)$/,
+    {
+      message:
+        'Foto harus berupa URL http/https atau gambar JPEG/PNG/WebP valid',
+    },
+  )
+  imageUrl?: string;
 }

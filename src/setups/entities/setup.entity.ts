@@ -12,5 +12,6 @@ export class Setup {
   desk: string;
   other?: string;
   description?: string;
+  imageUrl?: string;
   createdAt: Date;
 }
