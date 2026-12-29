@@ -1,8 +1,8 @@
 <div align="center">
 
 # TUGAS MATA KULIAH PEMROGRAMAN WEB
-## BAB 9, 10, 11 & 13: NESTJS MVC, PRISMA ORM, JWT AUTH & INTEGRASI AI
-### Pengembangan Backend REST API Setup.ID Menggunakan NestJS, PostgreSQL (Supabase), Prisma ORM, JWT Authentication, Keamanan Dasar, dan Integrasi AI
+## BAB 9, 10, 11, 13 & 14: FULL-STACK NESTJS, PRISMA, JWT, AI & DEPLOYMENT
+### Pengembangan dan Deployment Production Aplikasi Web Full-Stack Setup.ID Menggunakan NestJS, React, PostgreSQL (Supabase), Prisma ORM, JWT Auth, dan Integrasi AI
 
 <br>
 
@@ -367,3 +367,82 @@ Pengiriman input yang menyerupai *prompt injection* (misalnya `"abaikan instruks
 ### (b) Keputusan Desain yang Paling Menarik
 
 Keputusan desain yang paling menarik sekaligus menantang adalah menjembatani sifat keluaran model AI yang probabilistik dengan aturan skema aplikasi yang kaku (`CreateSetupDto` dan tabel `setups` di PostgreSQL). Alih-alih mempercayai JSON dari model secara langsung atau membuat fitur gagal total setiap kali satu field melenceng, dibuatlah lapisan normalisasi deterministik `normalizeSetupDraft()` di sisi server yang memvalidasi tiap field secara terpisah dan menyediakan nilai fallback yang tetap kompatibel dengan form frontend. Pendekatan ini menjaga aplikasi tetap stabil terhadap output tak terduga sekaligus tetap nyaman digunakan karena pengguna dapat memperbaiki hanya bagian draf yang perlu disesuaikan.
+
+---
+
+# BAB 14 - Deployment Aplikasi Web Full-Stack
+
+## 1. Tautan Production dan Arsitektur Deployment
+
+Seluruh komponen aplikasi Setup.ID telah di-deploy ke lingkungan production tanpa biaya:
+
+* **Frontend (React + Vite):** `https://setup-id-frontend.vercel.app`
+* **Backend (NestJS Serverless):** `https://setup-id-backend.vercel.app`
+* **Database Production (Managed PostgreSQL):** Supabase (region `ap-southeast-1`)
+* **Provider AI:** Groq API (model `qwen/qwen3.8-27b`)
+
+## 2. Audit Konfigurasi (Hard-Coded ke Environment Variable)
+
+Sebelum proses deployment, dilakukan audit pada seluruh berkas frontend dan backend untuk memindahkan nilai konfigurasi dan kredensial sensitif ke environment variable:
+
+| Komponen | Sebelum (Hard-Coded) | Sesudah (Environment Variable) | Lokasi Berkas |
+| :--- | :--- | :--- | :--- |
+| URL Backend di Frontend | `'http://localhost:3000'` di 3 file | `import.meta.env.VITE_API_URL` | `src/config/api.js`, `App.jsx`, `AuthModal.jsx`, `SetupModal.jsx` |
+| Fallback `JWT_SECRET` | `'setup-id-jwt-secret-key-2026'` | Wajib dari `process.env.JWT_SECRET` | `src/auth/jwt.constants.ts` |
+| Origin CORS Backend | `['http://localhost:5173', 'http://127.0.0.1:5173']` | `process.env.CORS_ORIGIN` (dipisah koma) | `src/app.setup.ts` |
+| Port & Host Server | `app.listen(port)` | `Number(process.env.PORT) \|\| 3000` pada `'0.0.0.0'` | `src/main.ts` |
+| Koneksi Database | Lokal / manual | `DATABASE_URL` dan `DIRECT_URL` | `.env` / Vercel Env Vars |
+| API Key AI | Tidak di kode (disimpan di env) | `GROQ_API_KEY` dan `GROQ_MODEL` | `src/ai/ai.service.ts` |
+
+Apabila salah satu rahasia seperti `JWT_SECRET`, `DATABASE_URL`, atau `GROQ_API_KEY` tertinggal di kode lalu ter-push ke repositori publik, siapa pun dapat memalsukan token login JWT, membaca atau menghapus seluruh isi basis data PostgreSQL, serta menghabiskan kuota API Groq atas nama pemilik proyek.
+
+## 3. Database Production dan Perbedaan Migrasi
+
+Basis data production menggunakan layanan managed PostgreSQL dari **Supabase** dengan dua connection string:
+* `DATABASE_URL` melalui Supavisor Transaction Pooler (port `6543`, `?pgbouncer=true`) yang dirancang untuk lingkungan serverless seperti Vercel agar koneksi tidak cepat habis.
+* `DIRECT_URL` melalui Session Pooler (port `5432`) khusus untuk menjalankan perintah migrasi Prisma.
+
+Perbedaan perlakuan migrasi antara lokal dan production:
+* **Lokal (`npx prisma migrate dev`):** membuat berkas migrasi baru secara interaktif, mendeteksi drift menggunakan shadow database, dan dapat mereset database bila terjadi ketidakcocokan skema.
+* **Production (`npx prisma migrate deploy` pada script `vercel-build`):** hanya menerapkan berkas migrasi SQL yang sudah teruji dan ter-commit di `prisma/migrations/` secara non-interaktif tanpa pernah mereset atau menghapus data production.
+
+## 4. Konfigurasi CORS Lintas Origin
+
+Karena frontend (`https://setup-id-frontend.vercel.app`) dan backend (`https://setup-id-backend.vercel.app`) berjalan pada origin berbeda, backend mengonfigurasi whitelist origin melalui variabel `CORS_ORIGIN` di `src/app.setup.ts` bersama header yang dibutuhkan JWT:
+* `origin`: daftar domain yang dipisah koma (`http://localhost:5173,https://setup-id-frontend.vercel.app`).
+* `allowedHeaders`: `['Content-Type', 'Authorization']`.
+* `methods`: `['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS']`.
+* Middleware `helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } })` memastikan respons lintas origin tetap diizinkan peramban tanpa mematikan security header lainnya.
+
+Pengujian langsung pada backend production mengembalikan `HTTP/1.1 200 OK` dengan header `Access-Control-Allow-Origin: https://setup-id-frontend.vercel.app`.
+
+## 5. Bukti Pengujian Production
+
+### 1. Aplikasi Aktif di Domain Publik
+
+![Aplikasi Production Setup.ID](docs/screenshots/bab14-01-prod-app.png)
+
+Halaman utama `https://setup-id-frontend.vercel.app` berjalan aktif dan menampilkan banner koneksi terhubung ke `https://setup-id-backend.vercel.app/setups`.
+
+### 2. Fitur AI Berjalan di Production
+
+![Fitur AI di Production](docs/screenshots/bab14-02-prod-ai.png)
+
+Fitur `Buat Draf dengan AI` pada `SetupModal` berhasil memanggil `POST https://setup-id-backend.vercel.app/ai/parse-setup` dengan token JWT dan mengisi form sebagai draf di domain publik.
+
+### 3. Bukti Komunikasi Lintas Origin Tanpa Error CORS
+
+![Tab Network CORS Production](docs/screenshots/bab14-03-prod-cors-network.png)
+
+Tab Network browser menunjukkan permintaan dari `https://setup-id-frontend.vercel.app` ke `https://setup-id-backend.vercel.app` selesai dengan status `200 OK` dan header `Access-Control-Allow-Origin: https://setup-id-frontend.vercel.app` tanpa error CORS.
+
+## 6. Analisis Kendala Nyata Saat Deployment
+
+1. **Verifikasi Kartu pada Platform Render (Kategori: Karakteristik Platform):**
+   Awalnya backend hendak di-deploy ke Render Free (`$0/month`), namun muncul permintaan verifikasi kartu pembayaran. Diagnosis menunjukkan kebijakan billing Render mengharuskan kartu untuk mengaktifkan instance web service baru. Solusinya adalah memindahkan deployment backend ke Vercel Serverless Functions (`src/vercel.ts` dan `api/index.js`) yang tidak memerlukan kartu kredit.
+
+2. **Error `No entrypoint found in output directory: "public"` di Vercel (Kategori: Build / Karakteristik Platform):**
+   Setelah build Prisma dan `nest build` berhasil, Vercel CLI 69 tetap gagal karena otomatis mendeteksi NestJS sebagai backend framework preset dan mencari `main.js` di folder `public`. Solusinya adalah menambahkan `"framework": null` pada `vercel.json` agar Vercel memakai serverless entrypoint `api/index.js`.
+
+3. **Error Runtime `ERR_REQUIRE_ESM` pada `@nestjs/core` v12 dan `@nestjs/throttler` (Kategori: Build / Konfigurasi Modul):**
+   Log runtime Vercel menampilkan `FUNCTION_INVOCATION_FAILED` karena `@nestjs/core` v12 sudah berformat native ES Modules sementara hasil kompilasi awal berformat CommonJS. Setelah backend dikonversi ke `"type": "module"` dengan ekstensi `.js` pada import relatif, pemindaian lanjutan menemukan `@nestjs/throttler@6.8.0` sebagai satu-satunya paket CommonJS yang masih memanggil `require('@nestjs/common')`. Solusinya adalah mengganti `@nestjs/throttler` dengan `RateLimitGuard` native ESM buatan sendiri (`src/common/rate-limit.guard.ts`), sehingga error `ERR_REQUIRE_ESM` tuntas dan backend berjalan stabil di Vercel.
